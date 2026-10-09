@@ -8,3 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Use the shared live voice hook and server relay for all spoken calls; this preserves connection lifetime, interruptions, correlation and immediate Stop cleanup.
+- Render the sculptural assistant with a lazily imported Three.js scene; this keeps browser graphics outside SSR execution.
+- Keep this reference recreation voice-only and session-scoped, without implying connected calendar, CRM or account operations.
