@@ -1,5 +1,5 @@
 import { createFileRoute, ClientOnly } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { CalendarDays, Circle, ChartNoAxesCombined, Settings2, FileText, LayoutGrid, Menu, X, Mic, MicOff, Play, AudioLines, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
@@ -38,16 +38,17 @@ function Index() {
   const [consented, setConsented] = useState(false);
   const [caption, setCaption] = useState("");
   const [speaker, setSpeaker] = useState("assistant");
+  const currentSpeaker = useRef("assistant");
   const [seconds, setSeconds] = useState<number | null>(null);
   const [greetingError, setGreetingError] = useState("");
   const voice = useLiveVoice({ onEvent(event: LiveEvent) {
     if (event.type === "session.input_transcript.delta" || event.type === "session.output_transcript.delta") {
       const role = event.type.includes("input") ? "user" : "assistant";
-      const text = typeof event.delta === "string" ? event.delta : "";
-      setSpeaker(previous => {
-        setCaption(old => previous === role ? old + text : text);
-        return role;
-      });
+      const text = typeof event["delta"] === "string" ? event["delta"] : "";
+      const sameSpeaker = currentSpeaker.current === role;
+      currentSpeaker.current = role;
+      setSpeaker(role);
+      setCaption(old => sameSpeaker ? old + text : text);
     }
     if (event.type === "gateway.session.created") setSeconds(15);
     if (event.usage?.seconds !== undefined) setSeconds(Math.max(15, event.usage.seconds));

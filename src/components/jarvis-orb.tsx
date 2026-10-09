@@ -17,13 +17,27 @@ export default function JarvisOrb({ active, speaking }: { active: boolean; speak
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 30);
     camera.position.z = 5.5;
     const css = getComputedStyle(document.documentElement);
+    const resolveColor = (token: string) => {
+      const probe = document.createElement("span");
+      probe.style.color = css.getPropertyValue(token).trim();
+      document.body.appendChild(probe);
+      const value = getComputedStyle(probe).color;
+      probe.remove();
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) return new THREE.Color(0.3, 0.3, 1);
+      context.fillStyle = value;
+      context.fillRect(0, 0, 1, 1);
+      const data = context.getImageData(0, 0, 1, 1).data;
+      return new THREE.Color((data[0] ?? 0) / 255, (data[1] ?? 0) / 255, (data[2] ?? 0) / 255);
+    };
+    const uniforms = {
+      time: { value: 0 }, energy: { value: 0.2 },
+      blue: { value: resolveColor("--orb-blue") },
+      lightBlue: { value: resolveColor("--orb-light") },
+      deepBlue: { value: resolveColor("--orb-deep") },
+    };
     const material = new THREE.ShaderMaterial({
-      uniforms: {
-        time: { value: 0 }, energy: { value: 0.2 },
-        blue: { value: new THREE.Color(css.getPropertyValue("--orb-blue").trim()) },
-        lightBlue: { value: new THREE.Color(css.getPropertyValue("--orb-light").trim()) },
-        deepBlue: { value: new THREE.Color(css.getPropertyValue("--orb-deep").trim()) },
-      },
+      uniforms,
       vertexShader: `uniform float time; uniform float energy; varying vec3 vNormal; varying vec3 vPosition;
         void main() {
           vec3 p = position;
@@ -61,8 +75,8 @@ export default function JarvisOrb({ active, speaking }: { active: boolean; speak
     renderer.setAnimationLoop(() => {
       const t = reduced ? 0 : clock.getElapsedTime();
       const energy = motion.current.speaking ? 1.4 : motion.current.active ? 0.8 : 0.25;
-      material.uniforms.time.value = t;
-      material.uniforms.energy.value += (energy - material.uniforms.energy.value) * 0.04;
+      uniforms.time.value = t;
+      uniforms.energy.value += (energy - uniforms.energy.value) * 0.04;
       orb.rotation.y = t * 0.16;
       orb.rotation.z = -0.18 + Math.sin(t * 0.65) * 0.1;
       orb.position.y = Math.sin(t * 1.1) * 0.025;

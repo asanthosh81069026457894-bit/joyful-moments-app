@@ -416,14 +416,6 @@ export function bindLiveConnection(
       const message = error instanceof Error ? error.message : "Jarvis could not complete the request.";
       emit({ type: "app.error", error: { message } });
       stop();
-      return;
-      backendMessages.push({
-        role: "assistant",
-        content:
-          "The backend attempt failed. Completed tool results remain valid; verify uncertain external actions before any retry.",
-      });
-      if (taskRevision !== revision) return;
-      deliverResult(id, "The backend could not finish the answer. Ask whether the user wants to try again.");
     } finally {
       if (task === controller) task = undefined;
       scheduleDelegation();
