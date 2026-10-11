@@ -31,6 +31,7 @@ const initialState: LiveState = {
 export function useLiveVoice(
   options: {
     url?: string;
+    getAccessToken?: () => Promise<string>;
     onEvent?: (event: LiveEvent) => void | Promise<void>;
   } = {},
 ) {
@@ -71,6 +72,11 @@ export function useLiveVoice(
     }
     const voice = createLiveVoice({
       url: endpoint.href,
+      getAccessToken: () => {
+        const getToken = latest.current.getAccessToken;
+        if (!getToken) return Promise.reject(new Error("Sign in to talk to Mora."));
+        return getToken();
+      },
       audio,
       onEvent(event) {
         if (!mounted.current || controller.current !== voice) return;
@@ -121,6 +127,7 @@ export function useLiveVoice(
 
 type LiveOptions = {
   url: string;
+  getAccessToken: () => Promise<string>;
   audio: HTMLAudioElement;
   onEvent: (event: LiveEvent) => void;
 };
@@ -347,11 +354,13 @@ function createLiveVoice(options: LiveOptions) {
       if (!starting()) return;
       const sdp = connection.localDescription?.sdp;
       if (!sdp) throw new Error("Missing voice session offer");
+      const accessToken = await options.getAccessToken();
+      if (!starting()) return;
       socket = new WebSocket(options.url);
       deadline = setTimeout(() => fail("Voice session did not start"), 50_000);
       socket.onopen = () => {
         if (!starting()) return release();
-        send({ type: "app.start", sdp });
+        send({ type: "app.start", sdp, accessToken });
       };
       socket.onmessage = ({ data }) => {
         try {
