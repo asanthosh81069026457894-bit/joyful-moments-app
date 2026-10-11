@@ -1,0 +1,29 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { ArrowLeft, ChevronDown, MessageCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { getHistory } from "@/lib/mora.functions";
+import { parseTranscript } from "@/lib/mora-transcript";
+
+const historyOptions = queryOptions({ queryKey: ["mora-history"], queryFn: () => getHistory() });
+export const Route = createFileRoute("/_authenticated/history")({
+  loader: ({ context }) => context.queryClient.ensureQueryData(historyOptions),
+  head: () => ({ meta: [
+    { title: "Conversation history — Mora" }, { name: "description", content: "Your private text transcripts from conversations with Mora." },
+    { property: "og:title", content: "Conversation history — Mora" }, { property: "og:description", content: "Your private text transcripts from conversations with Mora." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
+  ] }), component: History,
+});
+
+function History() {
+  const { data } = useSuspenseQuery(historyOptions);
+  return <div className="jarvis-app"><div className="jarvis-shell">
+    <header className="jarvis-header mora-header"><Button variant="ghost" size="icon" asChild><Link to="/talk" aria-label="Back to Mora" title="Back to Mora"><ArrowLeft /></Link></Button><span>Mora</span></header>
+    <main className="mora-history"><h1>Conversation history</h1>
+      {data.length === 0 ? <div className="mora-empty"><MessageCircle /><p>No conversations yet</p><Button variant="outline" asChild><Link to="/talk">Talk to Mora</Link></Button></div> : data.map(conversation => <details key={conversation.id} className="mora-history-item">
+        <summary><div><h2>{conversation.title}</h2><time dateTime={conversation.created_at}>{new Date(conversation.created_at).toLocaleString()}</time></div><ChevronDown /></summary>
+        <div className="mora-transcript">{parseTranscript(conversation.transcript).map((turn, i) => <div key={i}><h3>{turn.role === "user" ? "You" : "Mora"}</h3><p>{turn.text}</p></div>)}</div>
+      </details>)}
+    </main>
+  </div></div>;
+}
