@@ -244,6 +244,7 @@ export function bindLiveConnection(
   let closing = false;
   let finished = false;
   let authorized: Awaited<ReturnType<typeof authorizeVoice>> | undefined;
+  let finalEvent: ProviderEvent | undefined;
   const historyID = crypto.randomUUID();
   let revision = 0;
   let task: AbortController | undefined;
@@ -333,8 +334,8 @@ export function bindLiveConnection(
         emit({ type: "app.history.saved" });
       }).catch(() => {
         emit({ type: "app.history.error", error: { message: "This conversation could not be saved to history." } });
-      }).finally(() => close(browser)));
-    } else close(browser);
+      }).finally(() => { if (finalEvent) emit(finalEvent); close(browser); }));
+    } else { if (finalEvent) emit(finalEvent); close(browser); }
     clearTimeout(startTimer);
     clearTimeout(startupTimer);
     clearTimeout(closeTimer);
@@ -442,8 +443,8 @@ export function bindLiveConnection(
     try {
       if (typeof data !== "string" || data.length > 1024 * 1024) throw new Error("Invalid voice event");
       const event: ProviderEvent = JSON.parse(data);
+      if (event.type === "session.closed") { finalEvent = event; return finish(); }
       if (browser.readyState === 1) browser.send(data);
-      if (event.type === "session.closed") return finish();
       if (event.type === "gateway.session.closing" || event.type === "gateway.error" || event.type === "app.error") {
         return stop();
       }
