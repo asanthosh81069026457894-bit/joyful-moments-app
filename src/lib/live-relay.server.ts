@@ -1,6 +1,7 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { stepCountIs, streamText, type ModelMessage } from "ai";
 import process from "node:process";
+import { authorizeVoice } from "./mora-voice-auth.server";
 
 export type LiveConfig = {
   baseURL: string;
@@ -49,7 +50,7 @@ type ProviderEvent = {
 export function getLiveConfig(): LiveConfig {
   const config: LiveConfig = {
     ...liveSettings,
-    openingInstructions: "Introduce yourself briefly as Jarvis and ask how you can help. Start in English; immediately adapt to the language the user speaks.",
+    openingInstructions: "Introduce yourself briefly as Mora and ask how you can help. Start in English; immediately adapt to the language the user speaks.",
     key: process.env["LOVABLE_API_KEY"] ?? "",
   };
   if ([config.baseURL, config.key, config.liveModel, config.backendModel].some((value) => !value)) {
@@ -111,7 +112,7 @@ export function handleLiveRequest(request: Request): Response {
   return new Response(null, response);
 }
 
-const conversationInstructions = `You are Jarvis, a thoughtful, composed personal voice assistant.
+const conversationInstructions = `You are Mora, a thoughtful, composed personal voice assistant.
 Use a calm, polished, warm British delivery with brief natural replies, never an imitation of an actor.
 Understand multilingual speech, including English, Hindi, Bengali, Spanish, French, Arabic and other languages. Detect the user's language and respond in that language. Follow code-switching naturally; ask for clarification if speech is unclear. Never claim perfect understanding.
 Backchannel policy: Use moderate brief listening sounds without taking over.
@@ -179,7 +180,7 @@ async function answerQuestion(
           : {}),
       },
     },
-    system: "Help Jarvis answer the latest spoken question. Match the user's language including code switching. Use the latest correction and retained context. Give a concise natural spoken answer. No external tools, live data or device access are available; never invent actions or verified real-time facts.",
+    system: "Help Mora answer the latest spoken question. Match the user's language including code switching. Use the latest correction and retained context. Give a concise natural spoken answer. No external tools, live data or device access are available; never invent actions or verified real-time facts.",
     messages,
   });
   let completed = false;
@@ -242,6 +243,9 @@ export function bindLiveConnection(
   let starting = false;
   let closing = false;
   let finished = false;
+  let authorized: Awaited<ReturnType<typeof authorizeVoice>> | undefined;
+  let finalEvent: ProviderEvent | undefined;
+  const historyID = crypto.randomUUID();
   let revision = 0;
   let task: AbortController | undefined;
   const pendingDelegations: Array<{
@@ -324,6 +328,14 @@ export function bindLiveConnection(
   function finish() {
     if (finished) return;
     finished = closing = true;
+    if (authorized && transcripts.length) {
+      const snapshot = transcripts.map(({ role, text }) => ({ role, text }));
+      execution.waitUntil(authorized.save(historyID, snapshot).then(() => {
+        emit({ type: "app.history.saved" });
+      }).catch(() => {
+        emit({ type: "app.history.error", error: { message: "This conversation could not be saved to history." } });
+      }).finally(() => { if (finalEvent) emit(finalEvent); close(browser); }));
+    } else { if (finalEvent) emit(finalEvent); close(browser); }
     clearTimeout(startTimer);
     clearTimeout(startupTimer);
     clearTimeout(closeTimer);
@@ -332,7 +344,6 @@ export function bindLiveConnection(
     discardPendingWork();
     setupAbort.abort();
     close(gateway);
-    close(browser);
     finishDrain?.();
   }
 
@@ -413,7 +424,7 @@ export function bindLiveConnection(
       deliverResult(id, answer.trim());
     } catch (error) {
       if (closing || controller.signal.aborted) return;
-      const message = error instanceof Error ? error.message : "Jarvis could not complete the request.";
+      const message = error instanceof Error ? error.message : "Mora could not complete the request.";
       emit({ type: "app.error", error: { message } });
       stop();
     } finally {
@@ -432,8 +443,8 @@ export function bindLiveConnection(
     try {
       if (typeof data !== "string" || data.length > 1024 * 1024) throw new Error("Invalid voice event");
       const event: ProviderEvent = JSON.parse(data);
+      if (event.type === "session.closed") { finalEvent = event; return finish(); }
       if (browser.readyState === 1) browser.send(data);
-      if (event.type === "session.closed") return finish();
       if (event.type === "gateway.session.closing" || event.type === "gateway.error" || event.type === "app.error") {
         return stop();
       }
@@ -567,7 +578,11 @@ export function bindLiveConnection(
         }
         starting = true;
         execution.waitUntil(
-          startSession(event.sdp).catch((error) => {
+          (async () => {
+            authorized = await authorizeVoice(event.accessToken);
+            if (closing) return;
+            await startSession(event.sdp);
+          })().catch((error) => {
             if (!closing)
               emit({
                 type: "app.error",

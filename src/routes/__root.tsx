@@ -8,7 +8,11 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { supabase } from "@/integrations/supabase/client";
+import { MoraSession } from "@/lib/mora-session";
+import type { User } from "@supabase/supabase-js";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -78,10 +82,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Jarvis — Your personal voice assistant" },
-      { name: "description", content: "A natural conversation with Jarvis, in your language." },
-      { property: "og:title", content: "Jarvis — Your personal voice assistant" },
-      { property: "og:description", content: "A natural conversation with Jarvis, in your language." },
+      { title: "Mora — Your personal voice assistant" },
+      { name: "description", content: "A natural conversation with Mora, in your language." },
+      { property: "og:title", content: "Mora — Your personal voice assistant" },
+      { property: "og:description", content: "A natural conversation with Mora, in your language." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -116,11 +120,31 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+  const [session, setSession] = useState<{ user: User | null; loading: boolean }>({ user: null, loading: true });
+  useEffect(() => {
+    let active = true;
+    let changed = false;
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
+      changed = true;
+      setSession({ user: nextSession?.user ?? null, loading: false });
+      if (event === "SIGNED_OUT") {
+        void queryClient.cancelQueries().then(() => queryClient.clear());
+      } else void queryClient.invalidateQueries();
+      void router.invalidate();
+      if (event === "SIGNED_OUT") void router.navigate({ to: "/auth", replace: true });
+    });
+    void supabase.auth.getSession().then(({ data }) => {
+      if (active && !changed) setSession({ user: data.session?.user ?? null, loading: false });
+    }).catch(() => { if (active && !changed) setSession({ user: null, loading: false }); });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, [queryClient, router]);
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <MoraSession.Provider value={session}><Outlet /></MoraSession.Provider>
     </QueryClientProvider>
   );
 }

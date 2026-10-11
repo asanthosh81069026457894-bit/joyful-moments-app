@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
-export default function JarvisOrb({ active, speaking }: { active: boolean; speaking: boolean }) {
+export default function MoraOrb({ active, speaking }: { active: boolean; speaking: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const motion = useRef({ active, speaking });
   useEffect(() => { motion.current = { active, speaking }; }, [active, speaking]);
@@ -85,5 +85,5 @@ export default function JarvisOrb({ active, speaking }: { active: boolean; speak
     });
     return () => { observer.disconnect(); renderer.setAnimationLoop(null); geometry.dispose(); material.dispose(); renderer.dispose(); renderer.domElement.remove(); };
   }, []);
-  return <div ref={host} className="orb-canvas" aria-label="Animated blue Jarvis sphere" role="img" />;
+  return <div ref={host} className="orb-canvas" aria-label="Animated blue Mora sphere" role="img" />;
 }
