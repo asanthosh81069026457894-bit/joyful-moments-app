@@ -6,3 +6,5 @@
 - [ ] Set up monthly/yearly paid access. Blocker: Paddle enablement confirmation and plan prices.
 - [ ] Verify history isolation and personalization with a signed-in account.
 - [ ] Verify audible multilingual exchanges and interruptions. Blocker: browser WebRTC setup times out; requires a real-device microphone test.
+- [ ] Add name-only free access before phone verification; keep guest history device-local and separate from signed-in accounts.
+- [ ] Configure and verify SMS OTP sign-in using the user's name and mobile number for account access.
