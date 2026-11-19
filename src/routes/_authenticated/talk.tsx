@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { findOpenCommand, moraApps, type MoraApp } from "@/lib/mora-apps";
 import { AudioLines, History, LogOut, Mic, MicOff, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MoraSphere } from "@/components/mora-sphere";
@@ -25,6 +26,12 @@ function Talk() {
   const [speaking, setSpeaking] = useState(false);
   const [seconds, setSeconds] = useState<number | null>(null);
   const [historyState, setHistoryState] = useState("");
+  const [allowed, setAllowed] = useState<string[]>([]);
+  const [pending, setPending] = useState<MoraApp | null>(null);
+  const heard = useRef("");
+  useEffect(() => { try { setAllowed(JSON.parse(localStorage.getItem("mora-apps") || "[]")); } catch { /* ignore */ } }, []);
+  function toggleApp(id: string) { setAllowed(old => { const next = old.includes(id) ? old.filter(a => a !== id) : [...old, id]; localStorage.setItem("mora-apps", JSON.stringify(next)); return next; }); }
+  function openApp(app: MoraApp) { setPending(null); window.open(app.url, "_blank", "noopener"); }
   const voice = useLiveVoice({
     getAccessToken: async () => {
       const { data, error } = await supabase.auth.getSession();
@@ -37,6 +44,11 @@ function Talk() {
         const delta = typeof event["delta"] === "string" ? event["delta"] : "";
         const same = speaker.current === role; speaker.current = role;
         setSpeaking(role === "assistant"); setCaption(old => same ? old + delta : delta);
+        if (role === "user") {
+          heard.current = same ? heard.current + delta : delta;
+          const app = findOpenCommand(heard.current);
+          if (app) { heard.current = ""; if (allowedRef.current.includes(app.id)) { setPending(app); window.open(app.url, "_blank", "noopener"); } else setHistoryState(`Allow ${app.name} below so Mora can open it.`); }
+        }
       }
       if (event.type === "gateway.session.created") setSeconds(15);
       if (event.usage?.seconds !== undefined) setSeconds(Math.max(15, event.usage.seconds));
@@ -44,6 +56,7 @@ function Talk() {
       if (event.type === "app.history.error") setHistoryState(event.error?.message || "Conversation could not be saved.");
     },
   });
+  const allowedRef = useRef(allowed); allowedRef.current = allowed;
   const canStart = voice.status === "idle" || voice.status === "closed";
   function begin() { setCaption(""); setSeconds(null); setHistoryState(""); speaker.current = "assistant"; voice.start(); }
   async function signOut() {
@@ -60,6 +73,8 @@ function Talk() {
         {voice.error ? <p className="voice-error" role="alert">{voice.error}</p> : voice.status === "connecting" ? "Connecting…" : voice.status === "stopping" ? "Ending conversation…" : voice.status === "connected" ? voice.muted ? "Microphone muted" : "Mora is here" : "Ready when you are"}
         {seconds !== null && <p>{seconds} billable voice seconds{voice.finalized === false ? " · final usage unconfirmed" : ""}</p>}
         {historyState && <p>{historyState}</p>}
+        {pending && <Button variant="outline" onClick={() => openApp(pending)}>Open {pending.name}</Button>}
+        <div className="mora-apps" aria-label="Apps Mora may open">{moraApps.map(a => <label key={a.id}><input type="checkbox" checked={allowed.includes(a.id)} onChange={() => toggleApp(a.id)} />{a.name}</label>)}</div>
         {voice.playbackBlocked && <Button variant="ghost" onClick={voice.resumePlayback}><Play />Play voice</Button>}
       </div>
     </main>

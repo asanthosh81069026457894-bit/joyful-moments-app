@@ -85,5 +85,5 @@ export default function MoraOrb({ active, speaking }: { active: boolean; speakin
     });
     return () => { observer.disconnect(); renderer.setAnimationLoop(null); geometry.dispose(); material.dispose(); renderer.dispose(); renderer.domElement.remove(); };
   }, []);
-  return <div ref={host} className="orb-canvas" aria-label="Animated blue Mora sphere" role="img" />;
+  return <div ref={host} className="orb-canvas" aria-label="Animated light orange Mora sphere" role="img" />;
 }
