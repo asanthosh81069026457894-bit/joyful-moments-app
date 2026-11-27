@@ -6,5 +6,5 @@
 - [ ] Set up monthly/yearly paid access. Blocker: Paddle enablement confirmation and plan prices.
 - [ ] Verify history isolation and personalization with a signed-in account.
 - [ ] Verify audible multilingual exchanges and interruptions. Blocker: browser WebRTC setup times out; requires a real-device microphone test.
-- [ ] Add name-only free access before phone verification; keep guest history device-local and separate from signed-in accounts.
-- [ ] Configure and verify SMS OTP sign-in using the user's name and mobile number for account access.
+- [x] Add seven-day name-only free access; keep guest history device-local and separate from phone accounts.
+- [ ] Configure and verify SMS OTP sign-in using the user's name and mobile number. Blocker: enable phone sign-in and connect an SMS provider in Lovable Cloud; live delivery needs a real mobile number.

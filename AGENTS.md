@@ -13,6 +13,6 @@
 - Render the sculptural assistant with a lazily imported Three.js scene; this keeps browser graphics outside SSR execution.
 - Keep this reference recreation voice-only and session-scoped, without implying connected calendar, CRM or account operations.
 
-- Keep signed-in voice and history under the authenticated layout and authenticate every voice start before contacting the voice service; this separates UI gating from the server security boundary.
-- Persist text transcripts from the relay when a call finishes, including disconnects; this avoids losing history when the voice screen unmounts and never stores recordings.
+- Keep phone-account voice and Cloud history under the authenticated layout; authorize every voice start and allow guest voice only through a server-checked seven-day anonymous session. This keeps free access time-limited at the service boundary.
+- Persist signed-in text transcripts from the relay when a call finishes, including disconnects, and keep anonymous guest transcripts only on the device; never store recordings. This preserves each access mode's privacy boundary.
 - Keep one root session listener and clear protected queries on sign-out; this prevents stale account data across sessions.

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { MoraSphere } from "@/components/mora-sphere";
 import { supabase } from "@/integrations/supabase/client";
 import { useMoraSession } from "@/lib/mora-session";
+import { readMoraTrial } from "@/lib/mora-trial";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [
@@ -23,7 +24,14 @@ function Auth() {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  useEffect(() => { if (user) void navigate({ to: "/talk", replace: true }); }, [user, navigate]);
+  useEffect(() => {
+    if (user && !user.is_anonymous) void navigate({ to: "/talk", replace: true });
+    if (user?.is_anonymous) {
+      const savedName = readMoraTrial()?.displayName;
+      const metadataName = user.user_metadata["display_name"];
+      setName(savedName ?? (typeof metadataName === "string" ? metadataName : ""));
+    }
+  }, [user, navigate]);
   const fullPhone = phone.trim().startsWith("+") ? phone.replace(/[^\d+]/g, "") : `+${phone.replace(/\D/g, "")}`;
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
@@ -44,12 +52,12 @@ function Auth() {
     <header className="jarvis-header">Mora</header>
     <main className="mora-auth">
       <div className="mora-auth-orb"><MoraSphere /></div>
-      <h1>Welcome to Mora</h1>
+      <h1>Continue with your mobile number</h1>
       <form onSubmit={submit} className="mora-form">
         <label htmlFor="name">Your name</label><input id="name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} required disabled={sent} />
         <label htmlFor="phone">Mobile number (with country code)</label><input id="phone" type="tel" autoComplete="tel" placeholder="+91 98765 43210" value={phone} onChange={e => setPhone(e.target.value)} required disabled={sent} />
         {sent && <><label htmlFor="code">SMS code</label><input id="code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} required /></>}
-        <Button type="submit" disabled={busy}><Phone />{busy ? "Please wait…" : sent ? "Verify code" : "Send code"}</Button>
+        <Button type="submit" disabled={busy}><Phone />{busy ? "Please wait…" : sent ? "Verify code" : "Send SMS code"}</Button>
       </form>
       {message && <p role="status" className="mora-feedback">{message}</p>}
       {sent && <Button variant="link" disabled={busy} onClick={() => { setSent(false); setCode(""); setMessage(""); }}>Change number</Button>}

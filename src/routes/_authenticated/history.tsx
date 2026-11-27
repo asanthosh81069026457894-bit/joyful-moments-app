@@ -4,10 +4,12 @@ import { ArrowLeft, ChevronDown, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getHistory } from "@/lib/mora.functions";
 import { parseTranscript } from "@/lib/mora-transcript";
+import { readMoraGuestHistory } from "@/lib/mora-guest-history";
+import { useMoraSession } from "@/lib/mora-session";
 
 const historyOptions = queryOptions({ queryKey: ["mora-history"], queryFn: () => getHistory() });
+const guestHistoryOptions = queryOptions({ queryKey: ["mora-guest-history"], queryFn: () => readMoraGuestHistory() });
 export const Route = createFileRoute("/_authenticated/history")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(historyOptions),
   head: () => ({ meta: [
     { title: "Conversation history — Mora" }, { name: "description", content: "Your private text transcripts from conversations with Mora." },
     { property: "og:title", content: "Conversation history — Mora" }, { property: "og:description", content: "Your private text transcripts from conversations with Mora." },
@@ -16,7 +18,8 @@ export const Route = createFileRoute("/_authenticated/history")({
 });
 
 function History() {
-  const { data } = useSuspenseQuery(historyOptions);
+  const { user } = useMoraSession();
+  const { data } = useSuspenseQuery(user?.is_anonymous ? guestHistoryOptions : historyOptions);
   return <div className="jarvis-app"><div className="jarvis-shell">
     <header className="jarvis-header mora-header"><Button variant="ghost" size="icon" asChild><Link to="/talk" aria-label="Back to Mora" title="Back to Mora"><ArrowLeft /></Link></Button><span>Mora</span></header>
     <main className="mora-history"><h1>Conversation history</h1>
