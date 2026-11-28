@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { findOpenCommand, moraApps, type MoraApp } from "@/lib/mora-apps";
+import { findOpenCommand, isMoraAppOpenAllowed, type MoraApp } from "@/lib/mora-apps";
 import { ArrowLeft, AudioLines, History, LogOut, Mic, MicOff, Play, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MoraSphere } from "@/components/mora-sphere";
@@ -30,13 +30,19 @@ function Talk() {
   const [speaking, setSpeaking] = useState(false);
   const [seconds, setSeconds] = useState<number | null>(null);
   const [historyState, setHistoryState] = useState("");
-  const [allowed, setAllowed] = useState<string[]>([]);
+  const [appAccess, setAppAccess] = useState(false);
   const [pending, setPending] = useState<MoraApp | null>(null);
   const heard = useRef("");
   const guestCall = useRef<{ id: string; createdAt: string } | null>(null);
   const guestTranscript = useRef<MoraTranscript[]>([]);
-  useEffect(() => { try { setAllowed(JSON.parse(localStorage.getItem("mora-apps") || "[]")); } catch { /* ignore */ } }, []);
-  function toggleApp(id: string) { setAllowed(old => { const next = old.includes(id) ? old.filter(a => a !== id) : [...old, id]; localStorage.setItem("mora-apps", JSON.stringify(next)); return next; }); }
+  useEffect(() => { setAppAccess(localStorage.getItem("mora-app-access") === "true"); }, []);
+  function toggleAppAccess() {
+    setAppAccess((previous) => {
+      const next = !previous;
+      localStorage.setItem("mora-app-access", String(next));
+      return next;
+    });
+  }
   function openApp(app: MoraApp) { setPending(null); window.open(app.url, "_blank", "noopener"); }
   function persistGuestTranscript() {
     const call = guestCall.current;
@@ -66,7 +72,11 @@ function Talk() {
         if (role === "user") {
           heard.current = same ? heard.current + delta : delta;
           const app = findOpenCommand(heard.current);
-          if (app) { heard.current = ""; if (allowedRef.current.includes(app.id)) { setPending(app); window.open(app.url, "_blank", "noopener"); } else setHistoryState(`Allow ${app.name} below so Mora can open it.`); }
+          if (app) {
+            heard.current = "";
+            if (isMoraAppOpenAllowed(app, appAccessRef.current)) { setPending(app); window.open(app.url, "_blank", "noopener"); }
+            else setHistoryState("Allow Mora to open supported apps and links below before using this command.");
+          }
         }
       }
       if (event.type === "gateway.session.created") setSeconds(15);
@@ -79,7 +89,7 @@ function Talk() {
       if (event.type === "app.closed") persistGuestTranscript();
     },
   });
-  const allowedRef = useRef(allowed); allowedRef.current = allowed;
+  const appAccessRef = useRef(appAccess); appAccessRef.current = appAccess;
   const canStart = voice.status === "idle" || voice.status === "closed";
   function begin() {
     setCaption(""); setSeconds(null); setHistoryState(""); speaker.current = "assistant";
@@ -103,7 +113,7 @@ function Talk() {
         {seconds !== null && <p>{seconds} billable voice seconds{voice.finalized === false ? " · final usage unconfirmed" : ""}</p>}
         {historyState && <p>{historyState}</p>}
         {pending && <Button variant="outline" onClick={() => openApp(pending)}>Open {pending.name}</Button>}
-        <div className="mora-apps" aria-label="Apps Mora may open">{moraApps.map(a => <label key={a.id}><input type="checkbox" checked={allowed.includes(a.id)} onChange={() => toggleApp(a.id)} />{a.name}</label>)}</div>
+        <label className="mora-app-access"><input type="checkbox" checked={appAccess} onChange={toggleAppAccess} />Allow Mora to open supported apps and links</label>
         {voice.playbackBlocked && <Button variant="ghost" onClick={voice.resumePlayback}><Play />Play voice</Button>}
       </div>
     </main>

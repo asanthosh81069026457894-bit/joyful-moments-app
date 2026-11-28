@@ -14,3 +14,7 @@ export function findOpenCommand(text: string): MoraApp | null {
   if (!/\b(open|launch|start|kholo|khol)\b/.test(lower)) return null;
   return moraApps.find(a => lower.includes(a.name.toLowerCase()) || lower.includes(a.id)) ?? null;
 }
+
+export function isMoraAppOpenAllowed(app: MoraApp | null, permissionGranted: boolean): app is MoraApp {
+  return permissionGranted && app !== null;
+}
