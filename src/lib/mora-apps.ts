@@ -89,7 +89,7 @@ export function parseMoraCommand(text: string): MoraAppAction | null {
 
   const isSearch = searchPhrases.some((phrase) => hasPhrase(normalized, phrase));
   const query = isSearch ? extractQuery(text, app.id) : "";
-  let href = app.url;
+  let href: string = app.url;
   if (query && app.id === "youtube") href = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
   if (query && app.id === "maps") href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 
