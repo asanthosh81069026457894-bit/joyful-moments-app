@@ -8,4 +8,5 @@
 - [ ] Verify audible multilingual exchanges and interruptions. Blocker: browser WebRTC setup times out; requires a real-device microphone test.
 - [x] Add seven-day name-only free access; keep guest history device-local and separate from phone accounts.
 - [ ] Configure and verify SMS OTP sign-in using the user's name and mobile number. Blocker: enable phone sign-in and connect an SMS provider in Lovable Cloud; live delivery needs a real mobile number.
-- [ ] Replace per-app choices with one opt-in for supported app openings; do not imply full phone control.
+- [x] Replace per-app choices with one opt-in for supported app openings; do not imply full phone control.
+- [x] Recognize multilingual app launches and YouTube/Maps searches from spoken commands.
